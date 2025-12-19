@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 
 // Fixed coordinates for the Kaaba in Makkah
 const KAABA_LAT = 21.4225;
@@ -58,13 +59,12 @@ function QiblaCompass() {
       ? calculateBearing(location, { lat: KAABA_LAT, lng: KAABA_LNG })
       : null;
 
-  // Calculate arrow rotation:
-  // - If we have device heading: rotate arrow relative to device (qiblaBearing - heading)
-  // - If no heading: show Qibla bearing relative to North (static display)
-  const arrowRotation =
-    qiblaBearing != null && heading != null
-      ? normalizeAngle(qiblaBearing - heading)
-      : qiblaBearing ?? 0;
+  // Compass dial rotation: rotates with device so North on dial follows device North
+  const compassDialRotation = heading != null ? normalizeAngle(-heading) : 0;
+  
+  // Qibla arrow rotation: always points to Qibla relative to the rotating dial's North
+  // When dial rotates with device, arrow stays fixed pointing to actual Qibla direction
+  const arrowRotation = qiblaBearing ?? 0;
 
   // Get user location
   useEffect(() => {
@@ -212,9 +212,25 @@ function QiblaCompass() {
           </p>
         </header>
 
-        <div className="relative flex items-center justify-center">
-          {/* Compass dial - stays fixed with North at top */}
-          <div className="relative flex h-64 w-64 items-center justify-center rounded-full border border-slate-400/40 bg-slate-900/60 shadow-[0_0_60px_rgba(15,23,42,0.9)]">
+        <motion.div 
+          className="relative flex items-center justify-center"
+          initial={{ scale: 0.8, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
+        >
+          {/* Compass dial - rotates with device so North on dial follows device North */}
+          <motion.div 
+            className="relative flex h-64 w-64 items-center justify-center rounded-full border border-slate-400/40 bg-slate-900/60 shadow-[0_0_60px_rgba(15,23,42,0.9)]"
+            animate={{
+              rotate: compassDialRotation,
+            }}
+            transition={{
+              type: "spring",
+              stiffness: 100,
+              damping: 15,
+              mass: 0.5,
+            }}
+          >
             {/* Tick marks */}
             <div className="absolute inset-5 rounded-full border border-slate-500/40" />
 
@@ -253,22 +269,82 @@ function QiblaCompass() {
               W
             </span>
 
-            {/* Qibla arrow - rotates to point to Qibla relative to device orientation */}
-            <div
-              className="absolute inset-6 flex items-center justify-center transition-transform duration-100 ease-out"
-              style={{
-                transform: `rotate(${arrowRotation}deg)`,
+            {/* Qibla arrow/icon - always points to Qibla direction (stays fixed while dial rotates) */}
+            <motion.div
+              className="absolute inset-6 flex items-center justify-center z-20"
+              animate={{
+                rotate: arrowRotation,
+              }}
+              transition={{
+                type: "spring",
+                stiffness: 120,
+                damping: 20,
+                mass: 0.4,
               }}
             >
+              {/* Arrow pointing to Qibla */}
               <div className="flex h-[46%] w-1 items-end justify-center">
                 <div className="h-full w-full origin-bottom rounded-full bg-emerald-400 shadow-[0_0_16px_rgba(52,211,153,0.8)]" />
               </div>
-            </div>
+              {/* Qibla label/icon at the tip */}
+              <motion.div 
+                className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-2"
+                initial={{ scale: 0, opacity: 0 }}
+                animate={{ 
+                  scale: 1, 
+                  opacity: 1,
+                }}
+                transition={{
+                  delay: 0.3,
+                  type: "spring",
+                  stiffness: 200,
+                  damping: 15,
+                }}
+              >
+                <div className="relative">
+                  {/* Kaaba icon - simple square representation with pulse animation */}
+                  <motion.div 
+                    className="w-6 h-6 bg-emerald-500 rounded-sm shadow-lg shadow-emerald-500/50 border-2 border-emerald-300 flex items-center justify-center"
+                    animate={{
+                      scale: [1, 1.1, 1],
+                      boxShadow: [
+                        "0 0 16px rgba(52, 211, 153, 0.5)",
+                        "0 0 24px rgba(52, 211, 153, 0.8)",
+                        "0 0 16px rgba(52, 211, 153, 0.5)",
+                      ],
+                    }}
+                    transition={{
+                      duration: 2,
+                      repeat: Infinity,
+                      ease: "easeInOut",
+                    }}
+                  >
+                    <span className="text-[8px] font-bold text-white">ق</span>
+                  </motion.div>
+                  {/* Label */}
+                  <motion.div 
+                    className="absolute -bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap"
+                    initial={{ opacity: 0, y: -5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.5 }}
+                  >
+                    <span className="text-[10px] font-semibold text-emerald-300 drop-shadow-[0_0_4px_rgba(0,0,0,0.8)]">
+                      Qibla
+                    </span>
+                  </motion.div>
+                </div>
+              </motion.div>
+            </motion.div>
 
             {/* Center dot */}
-            <div className="relative z-10 h-3 w-3 rounded-full bg-slate-100 shadow-[0_0_16px_rgba(148,163,184,0.9)]" />
-          </div>
-        </div>
+            <motion.div 
+              className="relative z-10 h-3 w-3 rounded-full bg-slate-100 shadow-[0_0_16px_rgba(148,163,184,0.9)]"
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
+            />
+          </motion.div>
+        </motion.div>
 
         <section className="flex w-full flex-col gap-3 text-sm">
           {location ? (
